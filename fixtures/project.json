@@ -1,0 +1,106 @@
+[
+  {
+    "kind": "Plugin",
+    "id": "atlas.artifacts",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.selection",
+    "repository": "washka20-atlas/atlas-plugin-sdk",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.library",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.canvas",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.discussions",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.tasks",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.assistants",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.backups",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.notifications",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.tools",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.lessons",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.diagnostics",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  },
+  {
+    "kind": "Plugin",
+    "id": "atlas.team",
+    "repository": "washka20-atlas/atlas-plugins",
+    "channel": "stable",
+    "visibility": "Public",
+    "targetVersion": "0.5.0"
+  }
+]
