@@ -1,6 +1,6 @@
 # Каталог плагинов Атласа
 
-[План по версиям](https://github.com/orgs/washka20-atlas/projects/1/views/1) · [Задачи по компонентам](https://github.com/orgs/washka20-atlas/projects/1/views/9) · [Каталог плагинов](https://github.com/orgs/washka20-atlas/projects/1/views/8)
+[План по версиям](https://github.com/orgs/washka20-atlas/projects/1/views/1) · [Задачи по компонентам](https://github.com/orgs/washka20-atlas/projects/1/views/9) · [Каталог плагинов](https://github.com/orgs/washka20-atlas/projects/1/views/8) · [Создать задачу](https://github.com/washka20-atlas/atlas/issues/new?title=%5B%D0%9A%D0%B0%D1%82%D0%B0%D0%BB%D0%BE%D0%B3%5D%20)
 
 Издатель читает [доску Атласа в организации washka20-atlas, Project №1](https://github.com/orgs/washka20-atlas/projects/1) через [GitHub GraphQL](https://docs.github.com/en/graphql/reference/projects). Для живого чтения нужен `gh` с правом `read:project` и доступом к карточкам. Приложение получает только готовый выпуск по публичному адресу `https://github.com/washka20-atlas/atlas/releases/download/plugins-v1/`. Токен у пользователя не запрашивается.
 
