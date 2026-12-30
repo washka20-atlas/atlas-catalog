@@ -1,4 +1,4 @@
-"""Создаёт локальный выпуск. Не изменяет GitHub и не публикует файлы."""
+"""Проверяет пакеты или создаёт локальный выпуск. Не изменяет GitHub и не публикует файлы."""
 import argparse
 from hashlib import sha256
 import json
@@ -41,7 +41,7 @@ def fixture_cards(path):
 
 
 def label(value, limit):
-    return (isinstance(value, str) and value.strip() and value.isprintable()
+    return (isinstance(value, str) and value.strip() and not re.search(r'[\x00-\x1f\x7f-\x9f]', value)
             and len(value.encode('utf-16-le')) <= 2 * limit)
 
 
@@ -53,10 +53,14 @@ def package(path):
     if len(raw) > MAX_BYTES:
         raise ValueError('Пакет больше 4 МиБ.')
     data = json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
-    if set(data) != {'manifest', 'js', 'css'} or not isinstance(data['css'], str) or not isinstance(data['js'], str):
+    if not isinstance(data, dict) or set(data) != {'manifest', 'js', 'css'}:
         raise ValueError('Неверный формат пакета.')
+    for code in (data['css'], data['js']):
+        if not isinstance(code, str) or re.search(r'[\ud800-\udfff]', code):
+            raise ValueError('JS и CSS должны быть строками Unicode.')
     m = data['manifest']
-    if set(m) != MANIFEST or m['id'] not in MODULES or not valid_version(m['version']) or not label(m['name'], 80):
+    if (not isinstance(m, dict) or set(m) != MANIFEST or not isinstance(m['id'], str)
+            or m['id'] not in MODULES or not valid_version(m['version']) or not label(m['name'], 80)):
         raise ValueError('Неверный манифест.')
     panel, permission = MODULES[m['id']]
     if m['panel'] != panel or m['permissions'] != [permission]:
@@ -69,13 +73,15 @@ def package(path):
     if any(type(m[field]) is not int or m[field] != 1 for field in ('api', 'dataVersion')):
         raise ValueError('Несовместимая версия API или данных.')
     deps = m['dependencies']
-    if not isinstance(deps, list) or len(deps) != len(set(deps)) or not set(deps) <= MODULES.keys() - {m['id']}:
+    if (not isinstance(deps, list) or len(deps) > 32 or not all(isinstance(d, str) for d in deps)
+            or len(deps) != len(set(deps)) or not set(deps) <= MODULES.keys() - {m['id']}):
         raise ValueError('Неверные зависимости.')
     commands = m['commands']
     if not isinstance(commands, list) or len(commands) > 64:
         raise ValueError('Неверный список команд.')
     for c in commands:
-        if set(c) != {'id', 'title'} or len(c['id']) > 100 or not IDENTIFIER.fullmatch(c['id']) or not label(c['title'], 100):
+        if (not isinstance(c, dict) or set(c) != {'id', 'title'} or not isinstance(c['id'], str)
+                or len(c['id']) > 100 or not IDENTIFIER.fullmatch(c['id']) or not label(c['title'], 100)):
             raise ValueError('Неверная команда.')
     if m['id'] in ('atlas.artifacts','atlas.canvas','atlas.library'):
         if deps or [c['id'] for c in commands] != [m['id']+'.open']:
@@ -95,16 +101,21 @@ def build(cards, paths, sequence, revoked=()):
     selected = public_cards(cards)
     packages, assets, commands = {}, {}, set()
     for path in paths:
-        manifest, raw = package(path)
+        try:
+            manifest, raw = package(path)
+        except ValueError as error:
+            raise ValueError(f'{path.name}: {error}') from error
         key = manifest['id']
-        if key not in selected or key in packages:
+        if key in packages:
+            raise ValueError('Повтор ID пакета: ' + key)
+        if key not in selected:
             raise ValueError('Пакету нужна одна разрешённая карточка: ' + key)
         digest = sha256(raw).hexdigest()
         if digest in revoked:
             raise ValueError('Пакет отозван.')
         for command in manifest['commands']:
             if command['id'] in commands:
-                raise ValueError('Повтор команды плагина.')
+                raise ValueError('Повтор команды плагина: ' + command['id'])
             commands.add(command['id'])
         packages[key] = dict(manifest=manifest, channel=selected[key]['channel'], size=len(raw),
                              sha256=digest, minApp='0.5.0')
@@ -112,7 +123,7 @@ def build(cards, paths, sequence, revoked=()):
     for p in packages.values():
         for dep in p['manifest']['dependencies']:
             if dep not in packages:
-                raise ValueError('Отсутствующая зависимость.')
+                raise ValueError(f"Отсутствует зависимость {p['manifest']['id']}: {dep}")
             if p['channel'] == 'stable' and packages[dep]['channel'] != 'stable':
                 raise ValueError('Стабильный пакет зависит от бета-версии.')
     expires = (int(time.time()) // DAY + 7) * DAY
@@ -177,7 +188,9 @@ def previous_revocations(directory, sequence, public_key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sequence', type=int, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--sequence', type=int)
+    mode.add_argument('--check', type=Path, nargs='+', metavar='FILE', help='Проверить пакеты локально без подписи и GitHub.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--package', action='append', type=Path, default=[])
     parser.add_argument('--revoke', action='append', default=[])
@@ -189,6 +202,16 @@ def main():
     parser.add_argument('--plugin-key', type=Path)
     parser.add_argument('--catalog-key', type=Path)
     args = parser.parse_args()
+    if args.check:
+        if any((args.output, args.package, args.revoke, args.previous, args.catalog_public_key, args.fixture,
+                args.test_keys, args.approve, args.plugin_key, args.catalog_key)):
+            parser.error('--check принимает только файлы пакетов.')
+        cards = fixture_cards(Path(__file__).parent / 'fixtures/project.json')
+        index, _, _ = build(cards, args.check, 1)
+        print(json.dumps({'packages': [
+            dict(id=p['manifest']['id'], version=p['manifest']['version'], size=p['size'], sha256=p['sha256'])
+            for p in index['packages']]}))
+        return
     if bool(args.fixture) != args.test_keys or (args.fixture and (args.plugin_key or args.catalog_key or args.approve)):
         parser.error('Для фикстуры разрешены только --test-keys без ключей издателя.')
     if not args.test_keys and args.sequence > 1:

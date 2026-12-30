@@ -36,6 +36,72 @@ class Publisher(unittest.TestCase):
                                '--sequence', '1', '--output', self.release, '--package', self.package, *args],
                               capture_output=True, timeout=15)
 
+    def test_check_runs_offline_without_keys_or_output(self):
+        args = [sys.executable, '-B', Path(publish.__file__).resolve(), '--check', self.package]
+        result = subprocess.run(args, cwd=self.work, env={'PATH': ''}, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {'packages': [
+            dict(id='atlas.selection', version='0.1.0', size=len(self.raw), sha256=self.digest)]})
+        self.assertEqual(list(self.work.iterdir()), [self.package])
+        for extra in [[], ['--output', self.release], ['--test-keys'], ['--catalog-key', self.work / 'key'],
+                      ['--approve', 'x'], ['--sequence', '1'], ['--package', self.package]]:
+            cmd = args + extra if extra else args[:-1]
+            result = subprocess.run(cmd, cwd=self.work, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 2, extra)
+        self.assertFalse(self.release.exists())
+
+    def test_check_validates_whole_set_before_reporting_success(self):
+        canvas = self.work / 'canvas.atlasplugin'
+        manifest = dict(self.manifest, id='atlas.canvas', panel='canvas', permissions=['canvas.control'],
+                        commands=[dict(id='atlas.canvas.open', title='Холст')])
+        canvas.write_bytes(publish.encoded(dict(manifest=manifest, js='void 0', css='')))
+        selection = dict(self.manifest, dependencies=['atlas.canvas'])
+        self.package.write_bytes(publish.encoded(dict(manifest=selection, js='void 0', css='')))
+        with patch('publish.fixture_cards', return_value=self.cards), patch('publish.secret') as secret, \
+                patch.object(SigningKey, 'generate') as generate, patch('publish.read_project') as github, \
+                patch('sys.argv', ['publish.py', '--check', str(canvas), str(self.package)]), \
+                contextlib.redirect_stdout(StringIO()) as output:
+            publish.main()
+            github.assert_not_called()
+            generate.assert_not_called()
+            secret.assert_not_called()
+        self.assertEqual([p['id'] for p in json.loads(output.getvalue())['packages']], ['atlas.canvas', 'atlas.selection'])
+        with self.assertRaisesRegex(ValueError, 'зависимост'):
+            self.invoke('--check', self.package)
+        with self.assertRaisesRegex(ValueError, 'Повтор'):
+            self.invoke('--check', canvas, canvas)
+        canvas.write_bytes(b'{}')
+        result = subprocess.run([sys.executable, '-B', 'publish.py', '--check', self.package, canvas],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual((result.returncode, result.stdout), (1, ''))
+        self.assertIn(canvas.name, result.stderr)
+
+    def test_package_limits_match_the_runtime(self):
+        title = '🌍' * 50
+        command = dict(id='a.' + 'x' * 98, title=title)
+        valid = dict(self.manifest, version='0.4294967295.0', name='🌍' * 40, commands=[command])
+        def candidate(**changes):
+            manifest = dict(valid, **changes)
+            self.package.write_bytes(publish.encoded(dict(manifest=manifest, js='void 0', css='')))
+            return publish.build(self.cards, [self.package], 1)
+        candidate()
+        candidate(name='Панель 👩‍💻')
+        for change in [dict(id='other.panel'), dict(id=[]), dict(version='0.4294967296.0'),
+                       dict(version='0.01.0'), dict(name='🌍' * 40 + 'x'), dict(name='x\x7f'),
+                       dict(commands=[dict(command, title=title + 'x')]), dict(commands=[command, command]),
+                       dict(commands=[dict(command, id=command['id'] + 'x')]), dict(commands=[dict(command, id=4)]),
+                       dict(commands=[dict(command, id='atlas.team.open')]), dict(commands=[None]),
+                       dict(dependencies=[{}]), dict(dependencies=['atlas.canvas', 'atlas.canvas'])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                candidate(**change)
+        for malformed in [b'null', b'{"manifest":null,"js":"x","css":""}',
+                          self.raw.replace(b'void 0', b'\\ud800')]:
+            self.package.write_bytes(malformed)
+            with self.assertRaises(ValueError):
+                publish.package(self.package)
+        self.package.write_bytes(self.raw.ljust(publish.MAX_BYTES))
+        publish.package(self.package)
+
     def test_signed_fixture_through_cli(self):
         result = self.cli()
         self.assertEqual(result.returncode, 0, result.stderr)
